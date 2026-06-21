@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Text Encryptor & Decryptor</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        body { font-family: system-ui, sans-serif; padding: 20px; max-width: 600px; margin: 0 auto; background-color: #f9f9f9; color: #333; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        input, textarea, button { width: 100%; margin-bottom: 15px; padding: 10px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        button { background-color: #0066cc; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background-color: #005bb5; }
+        .output { background-color: #eef; padding: 10px; border-radius: 4px; word-wrap: break-word; font-family: monospace; font-size: 0.9em; }
+        h2 { border-bottom: 2px solid #eee; padding-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>1. Encrypt a Message</h2>
+        <label for="plaintext">Message to Encrypt:</label>
+        <textarea id="plaintext" rows="3" placeholder="Enter your secret message..."></textarea>
+
+        <label for="passphrase">Secret Passphrase:</label>
+        <input type="password" id="passphrase" placeholder="Enter a strong password">
+
+        <button onclick="performEncryption()">Encrypt Text</button>
+
+        <div id="encryptOutput" class="output" style="display:none;"></div>
+    </div>
+
+    <div class="card">
+        <h2>2. Decrypt a Message</h2>
+        <label for="dec_ciphertext">Ciphertext (Base64):</label>
+        <input type="text" id="dec_ciphertext" placeholder="Paste ciphertext here">
+
+        <label for="dec_salt">Salt (Hex):</label>
+        <input type="text" id="dec_salt" placeholder="Paste salt here">
+
+        <label for="dec_iv">IV (Hex):</label>
+        <input type="text" id="dec_iv" placeholder="Paste IV here">
+
+        <label for="dec_passphrase">Secret Passphrase:</label>
+        <input type="password" id="dec_passphrase" placeholder="Enter the password used to encrypt">
+
+        <button onclick="performDecryption()" style="background-color: #28a745;">Decrypt Text</button>
+
+        <div id="decryptOutput" class="output" style="display:none;"></div>
+    </div>
+
+    <script>
+        function performEncryption() {
+            const message = document.getElementById('plaintext').value;
+            const password = document.getElementById('passphrase').value;
+
+            if (!message || !password) {
+                alert("Please enter both a message and a password!");
+                return;
+            }
+            const salt = CryptoJS.lib.WordArray.random(128 / 8);
+            const iv = CryptoJS.lib.WordArray.random(128 / 8);
+            const key = CryptoJS.PBKDF2(password, salt, {
+                keySize: 256 / 32,
+                iterations: 1000
+            });
+            const encrypted = CryptoJS.AES.encrypt(message, key, { iv: iv });
+            const outDiv = document.getElementById('encryptOutput');
+            outDiv.style.display = 'block';
+            outDiv.innerHTML = `
+                <p><strong>Salt (Hex):</strong> <br><span id="out_salt">${salt.toString()}</span></p>
+                <p><strong>IV (Hex):</strong> <br><span id="out_iv">${iv.toString()}</span></p>
+                <p><strong>Ciphertext:</strong> <br><span id="out_cipher">${encrypted.toString()}</span></p>
+                <button onclick="copyToDecrypt()" style="margin-top:10px; background-color:#6c757d;">Copy down to Decrypt form</button>
+            `;
+        }
+
+      
+        function copyToDecrypt() {
+            document.getElementById('dec_ciphertext').value = document.getElementById('out_cipher').innerText;
+            document.getElementById('dec_salt').value = document.getElementById('out_salt').innerText;
+            document.getElementById('dec_iv').value = document.getElementById('out_iv').innerText;
+        }
+
+        
+        function performDecryption() {
+            const ciphertext = document.getElementById('dec_ciphertext').value;
+            const saltHex = document.getElementById('dec_salt').value;
+            const ivHex = document.getElementById('dec_iv').value;
+            const password = document.getElementById('dec_passphrase').value;
+
+            const outDiv = document.getElementById('decryptOutput');
+            outDiv.style.display = 'block';
+
+            if (!ciphertext || !saltHex || !ivHex || !password) {
+                outDiv.innerHTML = `<span style="color: red;">Error: Please fill in all 4 decryption fields.</span>`;
+                return;
+            }
+
+            try {
+               
+                const salt = CryptoJS.enc.Hex.parse(saltHex);
+                const iv = CryptoJS.enc.Hex.parse(ivHex);
+
+                
+                const key = CryptoJS.PBKDF2(password, salt, {
+                    keySize: 256 / 32,
+                    iterations: 1000
+                });
+
+                
+                const decrypted = CryptoJS.AES.decrypt(ciphertext, key, { iv: iv });
+                
+               
+                const originalText = decrypted.toString(CryptoJS.enc.Utf8);
+
+               
+                if (!originalText) {
+                    throw new Error("Invalid password or corrupted data.");
+                }
+
+                outDiv.innerHTML = `<span style="color: green; font-size:1.2em;"><strong>Unlocked Message:</strong><br> ${originalText}</span>`;
+            } catch (error) {
+               
+                outDiv.innerHTML = `<span style="color: red;"><strong>Decryption Failed:</strong><br> Incorrect password or invalid data.</span>`;
+            }
+        }
+    </script>
+
+</body>
+</html>
